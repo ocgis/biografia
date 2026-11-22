@@ -89,6 +89,113 @@ const searchHandleResponse = (response, searchString, referFrom, onResponse, onE
   }
 };
 
+function ReferToEventDate({
+  selectedItem,
+  referFrom,
+  onOk,
+  onCancel,
+}) {
+  const editItem = JSON.parse(JSON.stringify(selectedItem));
+  editItem.id = undefined;
+  const EditObject = editObject(editItem._type_);
+  return (
+    <table>
+      <tbody>
+        <tr>
+          <td aria-label="Edit date">
+            <EditObject
+              object={editItem}
+              extraData={{ referFrom: referFrom[0] }}
+              onOk={onOk}
+              onCancel={onCancel}
+            />
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  );
+}
+ReferToEventDate.propTypes = {
+  selectedItem: PropTypes.shape({}).isRequired,
+  referFrom: PropTypes.arrayOf(PropTypes.shape({
+    _type_: PropTypes.string.isRequired,
+    id: PropTypes.number.isRequired,
+    related: PropTypes.shape(),
+  })).isRequired,
+  onOk: PropTypes.func.isRequired,
+  onCancel: PropTypes.func.isRequired,
+};
+
+function ReferToOther({
+  selectedItem,
+  referFrom,
+  currentUser,
+  role,
+  onRoleChange,
+  error = null,
+  onOk,
+  onCancel,
+}) {
+  const ShowReferredObject = showObject(referFrom[0]._type_);
+  const ShowSelectedObject = showObject(selectedItem._type_);
+  return (
+    <table>
+      <tbody>
+        <tr>
+          <td>
+            { 'Refererar till ' }
+            <ShowReferredObject object={referFrom[0]} mode="oneLine" />
+          </td>
+        </tr>
+        <tr>
+          <td>
+            Roll:
+          </td>
+          <td aria-label="Input role">
+            <Input
+              defaultValue={role}
+              onChange={onRoleChange}
+            />
+          </td>
+        </tr>
+        <tr>
+          <td aria-label="Show full object">
+            <ShowSelectedObject
+              object={selectedItem}
+              mode="full"
+              currentUser={currentUser}
+              reload={() => {}}
+            />
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <CheckOutlined onClick={onOk} />
+            <CloseOutlined onClick={onCancel} />
+            { error }
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  );
+}
+ReferToOther.propTypes = {
+  selectedItem: PropTypes.shape({
+    _type_: PropTypes.string.isRequired,
+  }).isRequired,
+  referFrom: PropTypes.arrayOf(PropTypes.shape({
+    _type_: PropTypes.string.isRequired,
+    id: PropTypes.number.isRequired,
+    related: PropTypes.shape(),
+  })).isRequired,
+  currentUser: PropTypes.shape({}).isRequired,
+  role: PropTypes.string.isRequired,
+  onRoleChange: PropTypes.func.isRequired,
+  error: PropTypes.string,
+  onOk: PropTypes.func.isRequired,
+  onCancel: PropTypes.func.isRequired,
+};
+
 class AddReference extends React.Component {
   constructor(props) {
     super(props);
@@ -383,87 +490,46 @@ class AddReference extends React.Component {
 
     if (selectedItem !== null) {
       if (selectedItem._type_ === 'EventDate') {
-        const editItem = JSON.parse(JSON.stringify(selectedItem));
-        editItem.id = undefined;
-        const EditObject = editObject(editItem._type_);
         return (
-          <table>
-            <tbody>
-              <tr>
-                <td aria-label="Edit date">
-                  <EditObject
-                    object={editItem}
-                    extraData={{ referFrom: referFrom[0] }}
-                    onOk={handleResult}
-                    onCancel={() => this.setState((prevState) => ({
-                      addType: null,
-                      selectedItem: null,
-                      reference: {
-                        ...prevState.reference,
-                        name: '',
-                        type2: null,
-                        id2: null,
-                        position_in_pictures: [],
-                      },
-                      crop: {
-                        unit: '%',
-                      },
-                    }))}
-                  />
-                </td>
-              </tr>
-            </tbody>
-          </table>
+          <ReferToEventDate
+            selectedItem={selectedItem}
+            referFrom={referFrom}
+            onOk={handleResult}
+            onCancel={() => this.setState((prevState) => ({
+              addType: null,
+              selectedItem: null,
+              reference: {
+                ...prevState.reference,
+                name: '',
+                type2: null,
+                id2: null,
+                position_in_pictures: [],
+              },
+              crop: {
+                unit: '%',
+              },
+            }))}
+          />
         );
       }
 
       const { currentUser } = this.props;
-      const ShowReferredObject = showObject(referFrom[0]._type_);
-      const ShowSelectedObject = showObject(selectedItem._type_);
       return (
-        <table>
-          <tbody>
-            <tr>
-              <td>
-                { 'Refererar till ' }
-                <ShowReferredObject object={referFrom[0]} mode="oneLine" />
-              </td>
-            </tr>
-            <tr>
-              <td>
-                Roll:
-              </td>
-              <td aria-label="Input role">
-                <Input
-                  defaultValue={reference.name}
-                  onChange={(event) => this.setState((prevState) => ({
-                    reference: {
-                      ...prevState.reference,
-                      name: event.target.value,
-                    },
-                  }))}
-                />
-              </td>
-            </tr>
-            <tr>
-              <td aria-label="Show full object">
-                <ShowSelectedObject
-                  object={selectedItem}
-                  mode="full"
-                  currentUser={currentUser}
-                  reload={() => {}}
-                />
-              </td>
-            </tr>
-            <tr>
-              <td>
-                <CheckOutlined onClick={() => addItemReference(selectedItem)} />
-                <CloseOutlined onClick={() => this.setState({ selectedItem: null })} />
-                { error }
-              </td>
-            </tr>
-          </tbody>
-        </table>
+        <ReferToOther
+          selectedItem={selectedItem}
+          referFrom={referFrom}
+          currentUser={currentUser}
+          role={reference.name}
+          onRoleChange={(event) => this.setState((prevState) => ({
+            reference: {
+              ...prevState.reference,
+              name: event.target.value,
+            },
+          }))}
+          error={error}
+          onOk={() => addItemReference(selectedItem)}
+          onCancel={() => this.setState({ selectedItem: null })}
+        />
       );
     }
 
