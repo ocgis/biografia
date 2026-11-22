@@ -117,11 +117,7 @@ function ReferToEventDate({
 }
 ReferToEventDate.propTypes = {
   selectedItem: PropTypes.shape({}).isRequired,
-  referFrom: PropTypes.arrayOf(PropTypes.shape({
-    _type_: PropTypes.string.isRequired,
-    id: PropTypes.number.isRequired,
-    related: PropTypes.shape(),
-  })).isRequired,
+  referFrom: PropTypes.arrayOf(PropTypes.shape({})).isRequired,
   onOk: PropTypes.func.isRequired,
   onCancel: PropTypes.func.isRequired,
 };
@@ -185,13 +181,43 @@ ReferToOther.propTypes = {
   }).isRequired,
   referFrom: PropTypes.arrayOf(PropTypes.shape({
     _type_: PropTypes.string.isRequired,
-    id: PropTypes.number.isRequired,
-    related: PropTypes.shape(),
   })).isRequired,
   currentUser: PropTypes.shape({}).isRequired,
   role: PropTypes.string.isRequired,
   onRoleChange: PropTypes.func.isRequired,
   error: PropTypes.string,
+  onOk: PropTypes.func.isRequired,
+  onCancel: PropTypes.func.isRequired,
+};
+
+function ReferToNew({
+  _type_,
+  referFrom,
+  reference,
+  onOk,
+  onCancel,
+}) {
+  const EditObject = editObject(_type_);
+  return (
+    <table>
+      <tbody>
+        <tr>
+          <td aria-label="Edit object">
+            <EditObject
+              extraData={{ reference, referFrom: referFrom[0] }}
+              onOk={onOk}
+              onCancel={onCancel}
+            />
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  );
+}
+ReferToNew.propTypes = {
+  _type_: PropTypes.string.isRequired,
+  referFrom: PropTypes.arrayOf(PropTypes.shape({})).isRequired,
+  reference: PropTypes.shape({}).isRequired,
   onOk: PropTypes.func.isRequired,
   onCancel: PropTypes.func.isRequired,
 };
@@ -534,34 +560,27 @@ class AddReference extends React.Component {
     }
 
     if (addType !== null) {
-      const EditObject = editObject(addType);
       return (
-        <table>
-          <tbody>
-            <tr>
-              <td aria-label="Edit object">
-                <EditObject
-                  extraData={{ reference, referFrom: referFrom[0] }}
-                  onOk={handleResult}
-                  onCancel={() => this.setState((prevState) => ({
-                    addType: null,
-                    selectedItem: null,
-                    reference: {
-                      ...prevState.reference,
-                      name: '',
-                      type2: null,
-                      id2: null,
-                      position_in_pictures: [],
-                    },
-                    crop: {
-                      unit: '%',
-                    },
-                  }))}
-                />
-              </td>
-            </tr>
-          </tbody>
-        </table>
+        <ReferToNew
+          _type_={addType}
+          referFrom={referFrom}
+          reference={reference}
+          onOk={handleResult}
+          onCancel={() => this.setState((prevState) => ({
+            addType: null,
+            selectedItem: null,
+            reference: {
+              ...prevState.reference,
+              name: '',
+              type2: null,
+              id2: null,
+              position_in_pictures: [],
+            },
+            crop: {
+              unit: '%',
+            },
+          }))}
+        />
       );
     }
 
