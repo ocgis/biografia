@@ -34,6 +34,61 @@ const sortPriority = (_type_, object) => {
   return 99;
 };
 
+const searchObjectAttachRelatedObject = (object, relatedObject) => {
+  const relatedObjectManyName = manyName(relatedObject._type_);
+  const related = {};
+  related[relatedObjectManyName] = [{
+    ...relatedObject,
+    reference: object.reference,
+  }];
+  const newObject = {
+    ...object,
+    related,
+  };
+  return newObject;
+};
+
+const searchExtractRelatedFromObject = (object) => {
+  const relatedObjects = [];
+
+  if ('related' in object) {
+    Object.keys(object.related).forEach((key) => {
+      object.related[key].forEach((relatedObject) => {
+        // Swap places for main and related
+        relatedObjects.push(searchObjectAttachRelatedObject(relatedObject, object));
+      });
+    });
+  }
+  return relatedObjects;
+};
+
+const searchExtractRelatedFromObjects = (objects) => {
+  const relatedObjects = [];
+  objects.forEach((object) => {
+    relatedObjects.push(...searchExtractRelatedFromObject(object));
+  });
+  return relatedObjects;
+};
+
+const searchHandleHintResponse = (response, prevFound, searchString, onResponse) => {
+  const extractRelated = searchExtractRelatedFromObjects(response.data.hint);
+  const found = [...extractRelated, ...response.data.hint, ...prevFound];
+
+  onResponse(found, searchString);
+};
+
+const searchHandleResponse = (response, searchString, referFrom, onResponse, onError) => {
+  if (searchString === response.data.filter) {
+    const found = response.data.result;
+
+    if (searchString === '') {
+      getRequest(apiUrl(referFrom[0]._type_, referFrom[0].id, 'hint'), (r) => searchHandleHintResponse(r, found, searchString, onResponse), onError);
+    } else {
+      onResponse(found, searchString);
+    }
+  }
+};
+
 class AddReference extends React.Component {
   constructor(props) {
     super(props);
@@ -114,69 +169,16 @@ class AddReference extends React.Component {
   };
 
   search = (searchString) => {
-    const handleError = (error) => {
-      this.setState({ error: errorText(error) });
-    };
-
-    const objectAttachRelatedObject = (object, relatedObject) => {
-      const relatedObjectManyName = manyName(relatedObject._type_);
-      const related = {};
-      related[relatedObjectManyName] = [{
-        ...relatedObject,
-        reference: object.reference,
-      }];
-      const newObject = {
-        ...object,
-        related,
-      };
-      return newObject;
-    };
-
-    const extractRelatedFromObject = (object) => {
-      const relatedObjects = [];
-
-      if ('related' in object) {
-        Object.keys(object.related).forEach((key) => {
-          object.related[key].forEach((relatedObject) => {
-            // Swap places for main and related
-            relatedObjects.push(objectAttachRelatedObject(relatedObject, object));
-          });
-        });
-      }
-      return relatedObjects;
-    };
-
-    const extractRelatedFromObjects = (objects) => {
-      const relatedObjects = [];
-      objects.forEach((object) => {
-        relatedObjects.push(...extractRelatedFromObject(object));
-      });
-      return relatedObjects;
-    };
-
-    const handleHintResponse = (response, prevFound) => {
-      const extractRelated = extractRelatedFromObjects(response.data.hint);
-      const found = [...extractRelated, ...response.data.hint, ...prevFound];
-
-      this.setState({ found, searchString });
-    };
-
-    const handleResponse = (response) => {
-      const { referFrom } = this.props;
-
-      if (searchString === response.data.filter) {
-        const found = response.data.result;
-
-        if (searchString === '') {
-          getRequest(apiUrl(referFrom[0]._type_, referFrom[0].id, 'hint'), (r) => handleHintResponse(r, found), handleError);
-        } else {
-          this.setState({ found, searchString });
-        }
-      }
-    };
-
+    const { referFrom } = this.props;
     const encodedSearch = encodeURIComponent(searchString);
-    getRequest(apiUrl('Reference', `list?q=${encodedSearch}`), handleResponse, handleError);
+    const onError = (error) => this.setState({ error: errorText(error) });
+    const onResponse = (found, s) => this.setState({ found, searchString: s });
+
+    getRequest(
+      apiUrl('Reference', `list?q=${encodedSearch}`),
+      (response) => searchHandleResponse(response, searchString, referFrom, onResponse, onError),
+      onError,
+    );
   };
 
   render() {
