@@ -260,7 +260,10 @@ class FormAddress extends React.Component {
           <tr>
             <td aria-label="address">
               <AddressFields
-                onChange={onChange}
+                onChange={(value) => {
+                  this.setState(value);
+                  onChange(value);
+                }}
                 object={address}
               />
             </td>
