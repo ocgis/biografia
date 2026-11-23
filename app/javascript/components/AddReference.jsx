@@ -89,6 +89,86 @@ const searchHandleResponse = (response, searchString, referFrom, onResponse, onE
   }
 };
 
+/* Strip hours/minutes from date and remove id info.
+   Dates must not be referenced from multiple objects */
+const truncateDate = (obj) => {
+  const {
+    id: _id,
+    created_at: _created_at,
+    updated_at: _updated_at,
+    reference: _ref_,
+    related: _related,
+    ...strippedItem
+  } = obj;
+  if (strippedItem.mask.startsWith('YYYY-MM-DD')) {
+    if (strippedItem.timezone_offset != null) {
+      strippedItem.date = moment.utc(strippedItem.date).add(strippedItem.timezone_offset, 'm').toISOString();
+      strippedItem.timezone_offset = null;
+    }
+    strippedItem.mask = 'YYYY-MM-DD';
+    strippedItem.date = moment.utc(strippedItem.date).startOf('day').toISOString();
+  }
+  return strippedItem;
+};
+
+const truncateObject = (obj) => {
+  if (obj._type_ === 'EventDate') {
+    return truncateDate(obj);
+  }
+  return obj;
+};
+
+/* Ignored items are identified by type/id if id is present,
+   or all attributes (for dates) */
+const makeIgnoredItem = (obj) => {
+  const truncated = truncateObject(obj);
+
+  if ('id' in truncated) {
+    return { _type_: truncated._type_, id: truncated.id };
+  }
+  return truncated;
+};
+
+const isAddressWithNoText = (x) => ((x._type_ === 'Address') && (x.street == null) && (x.town == null) && (x.zipcode == null) && (x.parish == null) && (x.country == null));
+
+const itemMatches = (i1, i2) => {
+  const keys1 = Object.keys(i1);
+  for (let i = 0; i < keys1.length; i += 1) {
+    const key = keys1[i];
+    if (i1[key] !== i2[key]) {
+      return false;
+    }
+  }
+  return true;
+};
+
+const filterObjects = (referFrom, found) => {
+  let ignoredItems = [{ _type_: referFrom[0]._type_, id: referFrom[0].id }];
+  if (referFrom[0].related != null) {
+    Object.keys(referFrom[0].related).forEach((key) => {
+      ignoredItems = ignoredItems
+        .concat(referFrom[0].related[key].map((obj) => makeIgnoredItem(obj)));
+    });
+  }
+
+  const truncated = found.map((x) => truncateObject(x));
+  const filtered = truncated.filter((x) => {
+    if (isAddressWithNoText(x)) {
+      return false;
+    }
+
+    for (let i = 0; i < ignoredItems.length; i += 1) {
+      if (itemMatches(ignoredItems[i], x)) {
+        return false;
+      }
+    }
+    ignoredItems.push(makeIgnoredItem(x));
+
+    return true;
+  });
+  return filtered;
+};
+
 function ReferToEventDate({
   selectedItem,
   referFrom,
@@ -222,6 +302,185 @@ ReferToNew.propTypes = {
   onCancel: PropTypes.func.isRequired,
 };
 
+function AddReferenceMainView({
+  referFrom,
+  referTo,
+  mainHeight,
+  mainRef,
+  bottomRef,
+  currentUser,
+  error = null,
+  searchString,
+  onSearch,
+  onReferToClick,
+  onReferTo,
+  onReferToNew,
+  crop,
+  onCropChange,
+  onClose,
+}) {
+  const referFromPosition = getPrimaryPosition(referFrom[0]);
+  const ShowReferFrom = showObject(referFrom[0]._type_);
+  let latitude = null;
+  let longitude = null;
+  let tooltip = null;
+  if (referFromPosition != null) {
+    latitude = referFromPosition.latitude;
+    longitude = referFromPosition.longitude;
+    tooltip = <ShowReferFrom object={referFrom[0]} mode="oneLine" />;
+  }
+  referTo.sort((a, b) => {
+    const sortValue = sortPriority(referFrom[0]._type_, a) - sortPriority(referFrom[0]._type_, b);
+    return sortValue;
+  });
+  const withPosition = referTo.filter((object) => getPrimaryPosition(object) != null);
+  const markers = withPosition.map((object) => {
+    const position = getPrimaryPosition(object);
+    const ShowObject = showObject(object._type_);
+    return {
+      key: `${object._type_}_${object.id}`,
+      latitude: position.latitude,
+      longitude: position.longitude,
+      tooltip: <ShowObject object={object} mode="oneLine" />,
+      popup: (
+        <Button onClick={() => onReferTo(object)}>
+          Länka
+        </Button>
+      ),
+    };
+  });
+
+  const renderItem = (item) => {
+    const ShowObject = showObject(item._type_);
+    return (
+      <List.Item onClick={(event) => onReferToClick(event, item)}>
+        <span>
+          <ShowObject
+            object={item}
+            mode="oneLine"
+            currentUser={currentUser}
+            reload={() => {}}
+          />
+        </span>
+      </List.Item>
+    );
+  };
+
+  const selectionTabs = [
+    {
+      key: 'List',
+      label: 'Lista',
+      children: (
+        <div ref={mainRef}>
+          <List
+            bordered
+            size="small"
+            dataSource={referTo}
+            renderItem={renderItem}
+            style={{
+              overflow: 'auto',
+              height: mainHeight,
+              width: '500px',
+            }}
+          />
+        </div>
+      ),
+    },
+    {
+      key: 'Map',
+      label: 'Karta',
+      children: (
+        <EmbeddedMap
+          latitude={latitude}
+          longitude={longitude}
+          tooltip={tooltip}
+          markers={markers}
+        />
+      ),
+    },
+  ];
+
+  const { Search } = Input;
+  const referFromSingleImage = referFrom.length === 1 && referFrom[0]._type_ === 'Medium' && referFrom[0].info.content_type.startsWith('image/');
+  return (
+    <>
+      <ShowReferFrom object={referFrom[0]} mode="oneLine" />
+      <table>
+        <tbody>
+          <tr>
+            <td>
+              <Button onClick={() => onReferToNew('Person')}>Ny person</Button>
+              <Button onClick={() => onReferToNew('Event')}>Ny händelse</Button>
+              <Button onClick={() => onReferToNew('EventDate')}>Nytt datum</Button>
+              <Button onClick={() => onReferToNew('Address')}>Ny adress</Button>
+              <Button onClick={() => onReferToNew('Establishment')}>Nytt ställe</Button>
+              <Button onClick={() => onReferToNew('Thing')}>Ny sak</Button>
+              <Button onClick={() => onReferToNew('Note')}>Ny kommentar</Button>
+              <Button onClick={() => onReferToNew('Relationship')}>Nytt förhållande</Button>
+              <Button onClick={() => onReferToNew('Medium')}>Media</Button>
+            </td>
+          </tr>
+          <tr>
+            <td aria-label="Search">
+              <Search
+                defaultValue={searchString}
+                onChange={onSearch}
+              />
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      <table>
+        <tbody>
+          <tr>
+            <td aria-label="Reference candidates">
+              <Tabs defaultActiveKey="List" items={selectionTabs} />
+            </td>
+            { referFromSingleImage
+              && (
+                <td aria-label="Crop image">
+                  <ReactCrop
+                    src={apiUrl('Medium', referFrom[0].id, 'image')}
+                    crop={crop}
+                    onChange={onCropChange}
+                    imageStyle={{ maxHeight: mainHeight }}
+                  />
+                </td>
+              )}
+          </tr>
+          <tr ref={bottomRef}>
+            <td>
+              <CloseOutlined onClick={onClose} />
+              { error }
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </>
+  );
+}
+AddReferenceMainView.propTypes = {
+  referFrom: PropTypes.arrayOf(PropTypes.shape({
+    id: PropTypes.number,
+    _type_: PropTypes.string,
+    info: PropTypes.shape({ content_type: PropTypes.string }),
+  })).isRequired,
+  referTo: PropTypes.arrayOf(PropTypes.shape({})).isRequired,
+  currentUser: PropTypes.shape({}).isRequired,
+  mainHeight: PropTypes.number.isRequired,
+  mainRef: PropTypes.object.isRequired,
+  bottomRef: PropTypes.object.isRequired,
+  error: PropTypes.string,
+  searchString: PropTypes.string.isRequired,
+  onSearch: PropTypes.func.isRequired,
+  onReferToClick: PropTypes.func.isRequired,
+  onReferTo: PropTypes.func.isRequired,
+  onReferToNew: PropTypes.func.isRequired,
+  crop: PropTypes.object.isRequired,
+  onCropChange: PropTypes.func.isRequired,
+  onClose: PropTypes.func.isRequired,
+};
+
 class AddReference extends React.Component {
   constructor(props) {
     super(props);
@@ -230,7 +489,7 @@ class AddReference extends React.Component {
 
     this.state = {
       searchString: '',
-      found: [],
+      filtered: [],
       selectedItem: null,
       referFrom,
       reference: {
@@ -305,7 +564,9 @@ class AddReference extends React.Component {
     const { referFrom } = this.props;
     const encodedSearch = encodeURIComponent(searchString);
     const onError = (error) => this.setState({ error: errorText(error) });
-    const onResponse = (found, s) => this.setState({ found, searchString: s });
+    const onResponse = (found, s) => this.setState({
+      filtered: filterObjects(referFrom, found), searchString: s,
+    });
 
     getRequest(
       apiUrl('Reference', `list?q=${encodedSearch}`),
@@ -396,12 +657,7 @@ class AddReference extends React.Component {
 
     const searchObject = debounce(500, this.search);
 
-    const closeButtonClicked = () => {
-      const { onOk } = this.props;
-      onOk();
-    };
-
-    const onSingleClick = (item) => {
+    const selectReferTo = (item) => {
       this.setState((prevState) => ({
         selectedItem: item,
         reference: {
@@ -411,16 +667,16 @@ class AddReference extends React.Component {
       }));
     };
 
-    const onDoubleClick = (item) => {
+    const referToItem = (item) => {
       addItemReference(item, item._type_);
     };
 
-    const onClick = (event, item) => {
+    const referToClicked = (event, item) => {
       clearTimeout(this.clickTimer);
       if (event.detail === 1) {
-        this.clickTimer = setTimeout(() => onSingleClick(item), 300);
+        this.clickTimer = setTimeout(() => selectReferTo(item), 300);
       } else if (event.detail === 2) {
-        onDoubleClick(item);
+        referToItem(item);
       }
     };
 
@@ -443,76 +699,12 @@ class AddReference extends React.Component {
       });
     };
 
-    const renderItem = (item) => {
-      const { currentUser } = this.props;
-      const ShowObject = showObject(item._type_);
-      return (
-        <List.Item onClick={(event) => onClick(event, item)}>
-          <span>
-            <ShowObject
-              object={item}
-              mode="oneLine"
-              currentUser={currentUser}
-              reload={() => {}}
-            />
-          </span>
-        </List.Item>
-      );
-    };
+    const onSearch = (value) => searchObject(value.target.value);
 
-    const onChange = (value) => {
-      searchObject(value.target.value);
-    };
-
-    const truncateDate = (obj) => {
-      const {
-        id: _id,
-        created_at: _created_at,
-        updated_at: _updated_at,
-        reference: _ref_,
-        related: _related,
-        ...strippedItem
-      } = obj;
-      if (strippedItem.mask.startsWith('YYYY-MM-DD')) {
-        if (strippedItem.timezone_offset != null) {
-          strippedItem.date = moment.utc(strippedItem.date).add(strippedItem.timezone_offset, 'm').toISOString();
-          strippedItem.timezone_offset = null;
-        }
-        strippedItem.mask = 'YYYY-MM-DD';
-        strippedItem.date = moment.utc(strippedItem.date).startOf('day').toISOString();
-      }
-      return strippedItem;
-    };
-
-    const truncateObject = (obj) => {
-      if (obj._type_ === 'EventDate') {
-        return truncateDate(obj);
-      }
-      return obj;
-    };
-
-    const makeIgnoredItem = (obj) => {
-      const truncated = truncateObject(obj);
-
-      if ('id' in truncated) {
-        return { _type_: truncated._type_, id: truncated.id };
-      }
-      return truncated;
-    };
-
-    const { Search } = Input;
     const {
-      crop, found, error, searchString, reference, referFrom,
+      crop, filtered, error, searchString, reference, referFrom,
       selectedItem, addType, mainRef, mainHeight, bottomRef,
     } = this.state;
-
-    let ignoredItems = [{ _type_: referFrom[0]._type_, id: referFrom[0].id }];
-    if (referFrom[0].related != null) {
-      Object.keys(referFrom[0].related).forEach((key) => {
-        ignoredItems = ignoredItems
-          .concat(referFrom[0].related[key].map((obj) => makeIgnoredItem(obj)));
-      });
-    }
 
     if (selectedItem !== null) {
       if (selectedItem._type_ === 'EventDate') {
@@ -584,241 +776,37 @@ class AddReference extends React.Component {
       );
     }
 
-    const truncated = found.map((x) => truncateObject(x));
-    const filtered = truncated.filter((x) => {
-      const itemMatches = (i1, i2) => {
-        const keys1 = Object.keys(i1);
-        for (let i = 0; i < keys1.length; i += 1) {
-          const key = keys1[i];
-          if (i1[key] !== i2[key]) {
-            return false;
-          }
-        }
-        return true;
-      };
+    const { onOk, currentUser } = this.props;
 
-      if ((x._type_ === 'Address') && (x.street == null) && (x.town == null) && (x.zipcode == null) && (x.parish == null) && (x.country == null)) {
-        return false;
-      }
+    const setAddType = (_type_) => {
+      const name = _type_ === 'EventDate' ? 'Date' : _type_;
+      this.setState((prevState) => ({
+        addType: _type_,
+        reference: {
+          ...prevState.reference,
+          name,
+        },
+      }));
+    };
 
-      for (let i = 0; i < ignoredItems.length; i += 1) {
-        if (itemMatches(ignoredItems[i], x)) {
-          return false;
-        }
-      }
-      ignoredItems.push(makeIgnoredItem(x));
-
-      return true;
-    });
-    const referFromPosition = getPrimaryPosition(referFrom[0]);
-    const ShowReferFrom = showObject(referFrom[0]._type_);
-    let latitude = null;
-    let longitude = null;
-    let tooltip = null;
-    if (referFromPosition != null) {
-      latitude = referFromPosition.latitude;
-      longitude = referFromPosition.longitude;
-      tooltip = <ShowReferFrom object={referFrom[0]} mode="oneLine" />;
-    }
-    filtered.sort((a, b) => {
-      const sortValue = sortPriority(referFrom[0]._type_, a) - sortPriority(referFrom[0]._type_, b);
-      return sortValue;
-    });
-    const withPosition = filtered.filter((object) => getPrimaryPosition(object) != null);
-    const markers = withPosition.map((object) => {
-      const position = getPrimaryPosition(object);
-      const ShowObject = showObject(object._type_);
-      return {
-        key: `${object._type_}_${object.id}`,
-        latitude: position.latitude,
-        longitude: position.longitude,
-        tooltip: <ShowObject object={object} mode="oneLine" />,
-        popup: (
-          <Button onClick={() => onDoubleClick(object)}>
-            Länka
-          </Button>
-        ),
-      };
-    });
-    const selectionTabs = [
-      {
-        key: 'List',
-        label: 'Lista',
-        children: (
-          <div ref={mainRef}>
-            <List
-              bordered
-              size="small"
-              dataSource={filtered}
-              renderItem={renderItem}
-              style={{
-                overflow: 'auto',
-                height: mainHeight,
-                width: '500px',
-              }}
-            />
-          </div>
-        ),
-      },
-      {
-        key: 'Map',
-        label: 'Karta',
-        children: (
-          <EmbeddedMap
-            latitude={latitude}
-            longitude={longitude}
-            tooltip={tooltip}
-            markers={markers}
-          />
-        ),
-      },
-    ];
-    const referFromSingleImage = referFrom.length === 1 && referFrom[0]._type_ === 'Medium' && referFrom[0].info.content_type.startsWith('image/');
     return (
-      <>
-        <ShowReferFrom object={referFrom[0]} mode="oneLine" />
-        <table>
-          <tbody>
-            <tr>
-              <td>
-                <Button
-                  onClick={() => this.setState((prevState) => ({
-                    addType: 'Person',
-                    reference: {
-                      ...prevState.reference,
-                      name: 'Person',
-                    },
-                  }))}
-                >
-                  Ny person
-                </Button>
-                <Button
-                  onClick={() => this.setState((prevState) => ({
-                    addType: 'Event',
-                    reference: {
-                      ...prevState.reference,
-                      name: 'Event',
-                    },
-                  }))}
-                >
-                  Ny händelse
-                </Button>
-                <Button
-                  onClick={() => this.setState((prevState) => ({
-                    addType: 'EventDate',
-                    reference: {
-                      ...prevState.reference,
-                      name: 'Date',
-                    },
-                  }))}
-                >
-                  Nytt datum
-                </Button>
-                <Button
-                  onClick={() => this.setState((prevState) => ({
-                    addType: 'Address',
-                    reference: {
-                      ...prevState.reference,
-                      name: 'Address',
-                    },
-                  }))}
-                >
-                  Ny adress
-                </Button>
-                <Button
-                  onClick={() => this.setState((prevState) => ({
-                    addType: 'Establishment',
-                    reference: {
-                      ...prevState.reference,
-                      name: 'Establishment',
-                    },
-                  }))}
-                >
-                  Nytt ställe
-                </Button>
-                <Button
-                  onClick={() => this.setState((prevState) => ({
-                    addType: 'Thing',
-                    reference: {
-                      ...prevState.reference,
-                      name: 'Thing',
-                    },
-                  }))}
-                >
-                  Ny sak
-                </Button>
-                <Button
-                  onClick={() => this.setState((prevState) => ({
-                    addType: 'Note',
-                    reference: {
-                      ...prevState.reference,
-                      name: 'Note',
-                    },
-                  }))}
-                >
-                  Ny kommentar
-                </Button>
-                <Button
-                  onClick={() => this.setState((prevState) => ({
-                    addType: 'Relationship',
-                    reference: {
-                      ...prevState.reference,
-                      name: 'Relationship',
-                    },
-                  }))}
-                >
-                  Nytt förhållande
-                </Button>
-                <Button
-                  onClick={() => this.setState((prevState) => ({
-                    addType: 'Medium',
-                    reference: {
-                      ...prevState.reference,
-                      name: 'Medium',
-                    },
-                  }))}
-                >
-                  Media
-                </Button>
-              </td>
-            </tr>
-            <tr>
-              <td aria-label="Search">
-                <Search
-                  defaultValue={searchString}
-                  onChange={onChange}
-                />
-              </td>
-            </tr>
-          </tbody>
-        </table>
-        <table>
-          <tbody>
-            <tr>
-              <td aria-label="Reference candidates">
-                <Tabs defaultActiveKey="List" items={selectionTabs} />
-              </td>
-              { referFromSingleImage
-                && (
-                  <td aria-label="Crop image">
-                    <ReactCrop
-                      src={apiUrl('Medium', referFrom[0].id, 'image')}
-                      crop={crop}
-                      onChange={onCropChange}
-                      imageStyle={{ maxHeight: mainHeight }}
-                    />
-                  </td>
-                )}
-            </tr>
-            <tr ref={bottomRef}>
-              <td>
-                <CloseOutlined onClick={closeButtonClicked} />
-                { error }
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </>
+      <AddReferenceMainView
+        referFrom={referFrom}
+        referTo={filtered}
+        currentUser={currentUser}
+        mainHeight={mainHeight}
+        mainRef={mainRef}
+        bottomRef={bottomRef}
+        error={error}
+        searchString={searchString}
+        onSearch={onSearch}
+        onReferToClick={referToClicked}
+        onReferTo={referToItem}
+        onReferToNew={setAddType}
+        crop={crop}
+        onCropChange={onCropChange}
+        onClose={onOk}
+      />
     );
   }
 }
