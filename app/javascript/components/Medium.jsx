@@ -56,6 +56,8 @@ function Overview({ object: medium, currentUser, reload }) {
         key={`${object._type_}_${object.id}`}
         object={object}
         mode="oneLineLinked"
+        reload={reload}
+        currentUser={currentUser}
       />
     );
   }).flatMap((e) => [e, ', ']).slice(0, -1);
@@ -146,7 +148,7 @@ function Overview({ object: medium, currentUser, reload }) {
     const ShowObject = showObject('Medium');
     const tooltip = <ShowObject object={medium} mode="oneLine" />;
     const map = (
-      <>
+      <div key="map">
         <br />
         <EmbeddedMap
           latitude={position.latitude}
@@ -155,7 +157,7 @@ function Overview({ object: medium, currentUser, reload }) {
           width="400px"
           height="300px"
         />
-      </>
+      </div>
     );
     objectsInPicture.push(map);
   }
