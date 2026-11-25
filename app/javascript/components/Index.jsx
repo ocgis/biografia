@@ -16,10 +16,10 @@ class Index extends React.Component {
     const { _type_ } = this.props;
     const objectName = manyName(_type_);
     this.state = {
-      currentUser: { name: '' },
+      currentUser: { name: '', roles: [] },
       filter: '',
     };
-    this.state[objectName] = null;
+    this.state[objectName] = [];
   }
 
   componentDidMount() {
