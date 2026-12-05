@@ -15,6 +15,7 @@ import {
 import EmbeddedMap from './EmbeddedMap';
 import { getPrimaryPosition } from './Position';
 import { addressHasText } from './Address';
+import { Modifier } from './Common';
 
 setMapping('Medium', 'oneName', 'medium');
 setMapping('Medium', 'manyName', 'media');
@@ -355,13 +356,20 @@ function ShowMedia({
   mode = '', parent = null, objects = [], currentUser, reload,
 }) {
   return (
-    <GridObjects
-      parent={parent}
-      objects={objects}
-      mode={mode}
-      currentUser={currentUser}
-      reload={reload}
-    />
+    <>
+      <Modifier
+        mainObjects={objects}
+        currentUser={currentUser}
+        reload={reload}
+      />
+      <GridObjects
+        parent={parent}
+        objects={objects}
+        mode={mode}
+        currentUser={currentUser}
+        reload={reload}
+      />
+    </>
   );
 }
 
