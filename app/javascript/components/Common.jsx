@@ -23,6 +23,8 @@ function Modifier({
     return null;
   }
 
+  const singleMainObject = mainObjects.length === 1;
+
   const itemList = [];
   if (showAddEvent) {
     itemList.push({
@@ -96,7 +98,7 @@ function Modifier({
     });
   }
 
-  if (editTitle != null) {
+  if (singleMainObject && editTitle != null) {
     itemList.push({
       key: 'update',
       text: 'ändra',
@@ -122,7 +124,7 @@ function Modifier({
     },
   });
 
-  if (showMergeWith) {
+  if (singleMainObject && showMergeWith) {
     itemList.push({
       key: 'mergeWith',
       text: 'slå ihop med',
@@ -133,7 +135,7 @@ function Modifier({
     });
   }
 
-  if (showTagMedium) {
+  if (singleMainObject && showTagMedium) {
     itemList.push({
       key: 'tagMedium',
       text: 'tagga',
@@ -151,7 +153,7 @@ function Modifier({
     });
   }
 
-  if (mainObjects[0].reference != null) {
+  if (singleMainObject && mainObjects[0].reference != null) {
     itemList.push({
       key: 'removeReference',
       text: 'ta bort referens',
@@ -160,12 +162,14 @@ function Modifier({
     });
   }
 
-  itemList.push({
-    key: 'remove',
-    text: 'radera',
-    component: RemoveObject,
-    props: { object: mainObjects },
-  });
+  if (singleMainObject) {
+    itemList.push({
+      key: 'remove',
+      text: 'radera',
+      component: RemoveObject,
+      props: { object: mainObjects[0] },
+    });
+  }
 
   const [modalKey, setModalKey] = useState(null);
 

@@ -9,7 +9,7 @@ import ReactCrop from 'react-image-crop';
 import { debounce } from 'throttle-debounce';
 import EmbeddedMap from './EmbeddedMap';
 import {
-  errorText, getRequest, postRequest, loadData, saveData,
+  errorText, getRequest, postRequest, saveData,
 } from './Requests';
 import {
   apiUrl, apiRawUrl, editObject, oneName, manyName, showObject,
@@ -143,25 +143,42 @@ const itemMatches = (i1, i2) => {
 };
 
 const filterObjects = (referFrom, found) => {
-  let ignoredItems = [{ _type_: referFrom[0]._type_, id: referFrom[0].id }];
-  if (referFrom[0].related != null) {
-    Object.keys(referFrom[0].related).forEach((key) => {
-      ignoredItems = ignoredItems
-        .concat(referFrom[0].related[key].map((obj) => makeIgnoredItem(obj)));
-    });
-  }
+  const ignoredItems = [...referFrom];
+  let allRelateTo = [];
+  let initialize = true;
 
+  referFrom.forEach((o) => {
+    const prevAllRelateTo = allRelateTo;
+    allRelateTo = [];
+    if (o.related != null) {
+      if (initialize) {
+        Object.keys(o.related).forEach((objectType) => {
+          allRelateTo.push(...o.related[objectType].map((e) => makeIgnoredItem(e)));
+        });
+        initialize = false;
+      } else {
+        Object.keys(o.related).forEach((objectType) => {
+          o.related[objectType].forEach((r) => {
+            const ii = makeIgnoredItem(r);
+            if (prevAllRelateTo.some((e) => itemMatches(e, ii))) {
+              allRelateTo.push(ii);
+            }
+          });
+        });
+      }
+    }
+  });
+  ignoredItems.push(...allRelateTo);
   const truncated = found.map((x) => truncateObject(x));
   const filtered = truncated.filter((x) => {
     if (isAddressWithNoText(x)) {
       return false;
     }
 
-    for (let i = 0; i < ignoredItems.length; i += 1) {
-      if (itemMatches(ignoredItems[i], x)) {
-        return false;
-      }
+    if (ignoredItems.some((ii) => itemMatches(ii, x))) {
+      return false;
     }
+
     ignoredItems.push(makeIgnoredItem(x));
 
     return true;
@@ -514,23 +531,9 @@ class AddReference extends React.Component {
 
   componentDidMount() {
     const { referFrom, searchString } = this.state;
-    const handleResponse = (data) => {
-      this.setState({ referFrom: data.objects });
-      this.search(searchString, data.objects);
-    };
-    const handleError = (error) => this.setState({ error: errorText(error), referFrom: [] });
 
     if (referFrom.some((e) => e.related == null)) {
-      const ids = referFrom.map((e) => ({
-        _type_: e._type_,
-        id: e.id,
-      }));
-      postRequest(
-        apiRawUrl('objects'),
-        { ids },
-        (r) => handleResponse(r.data),
-        (e) => handleError(e),
-      );
+      this.load();
     } else {
       this.search(searchString, referFrom);
     }
@@ -578,36 +581,45 @@ class AddReference extends React.Component {
     );
   };
 
+  load = () => {
+    const handleResponse = (data) => {
+      const { searchString } = this.state;
+      this.setState({ referFrom: data.objects });
+      this.search(searchString, data.objects);
+    };
+    const handleError = (error) => this.setState({ error: errorText(error), referFrom: [] });
+
+    const { referFrom } = this.props;
+    const ids = referFrom.map((e) => ({
+      _type_: e._type_,
+      id: e.id,
+    }));
+    postRequest(
+      apiRawUrl('objects'),
+      { ids },
+      (r) => handleResponse(r.data),
+      (e) => handleError(e),
+    );
+  };
+
   render() {
     const handleResult = (result) => {
       if (result.error == null) {
-        const onLoaded = (data) => {
-          const { referFrom } = this.state;
-          this.setState((prevState) => ({
-            referFrom: [data[oneName(referFrom[0]._type_)]],
-            selectedItem: null,
-            addType: null,
-            reference: {
-              ...prevState.reference,
-              name: '',
-              type2: null,
-              id2: null,
-              position_in_pictures: [],
-            },
-            crop: {
-              unit: '%',
-            },
-          }));
-        };
-
-        const { referFrom } = this.state;
-
-        loadData(
-          apiUrl(referFrom[0]._type_, referFrom[0].id),
-          oneName(referFrom[0]._type_),
-          onLoaded,
-          false,
-        );
+        this.load();
+        this.setState((prevState) => ({
+          selectedItem: null,
+          addType: null,
+          reference: {
+            ...prevState.reference,
+            name: '',
+            type2: null,
+            id2: null,
+            position_in_pictures: [],
+          },
+          crop: {
+            unit: '%',
+          },
+        }));
       } else {
         this.setState({ error: result.error });
       }
