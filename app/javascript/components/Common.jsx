@@ -14,7 +14,7 @@ import RemoveObject from './RemoveObject';
 import { editObject, webUrl } from './Mappings';
 
 function Modifier({
-  currentUser, mainObject, parent = null, reload, showAddAddress = false, showAddPerson = false,
+  currentUser, mainObjects, parent = null, reload, showAddAddress = false, showAddPerson = false,
   showAddEstablishment = false, showAddEvent = false, showAddNote = false, showAddEventDate = false,
   showAddRelationship = false, showAddThing = false, showTagMedium = false, showImportExif = false,
   showMergeWith = false, editTitle = null,
@@ -29,7 +29,7 @@ function Modifier({
       key: 'event',
       text: 'lägg till händelse',
       component: editObject('Event'),
-      props: { extraData: { referFrom: mainObject } },
+      props: { extraData: { referFrom: mainObjects } },
     });
   }
 
@@ -38,7 +38,7 @@ function Modifier({
       key: 'note',
       text: 'kommentera',
       component: editObject('Note'),
-      props: { extraData: { referFrom: mainObject } },
+      props: { extraData: { referFrom: mainObjects } },
     });
   }
 
@@ -47,7 +47,7 @@ function Modifier({
       key: 'eventDate',
       text: 'lägg till datum',
       component: editObject('EventDate'),
-      props: { extraData: { referFrom: mainObject } },
+      props: { extraData: { referFrom: mainObjects } },
     });
   }
 
@@ -56,7 +56,7 @@ function Modifier({
       key: 'address',
       text: 'lägg till adress',
       component: editObject('Address'),
-      props: { extraData: { referFrom: mainObject } },
+      props: { extraData: { referFrom: mainObjects } },
     });
   }
 
@@ -65,7 +65,7 @@ function Modifier({
       key: 'establishment',
       text: 'lägg till ställe',
       component: editObject('Establishment'),
-      props: { extraData: { referFrom: mainObject } },
+      props: { extraData: { referFrom: mainObjects } },
     });
   }
 
@@ -74,7 +74,7 @@ function Modifier({
       key: 'relationship',
       text: 'lägg till förhållande',
       component: editObject('Relationship'),
-      props: { extraData: { referFrom: mainObject } },
+      props: { extraData: { referFrom: mainObjects } },
     });
   }
 
@@ -83,7 +83,7 @@ function Modifier({
       key: 'person',
       text: 'lägg till person',
       component: editObject('Person'),
-      props: { extraData: { referFrom: mainObject } },
+      props: { extraData: { referFrom: mainObjects } },
     });
   }
 
@@ -92,7 +92,7 @@ function Modifier({
       key: 'thing',
       text: 'lägg till sak',
       component: editObject('Thing'),
-      props: { extraData: { referFrom: mainObject } },
+      props: { extraData: { referFrom: mainObjects } },
     });
   }
 
@@ -101,11 +101,11 @@ function Modifier({
       key: 'update',
       text: 'ändra',
       title: editTitle,
-      component: editObject(mainObject._type_),
+      component: editObject(mainObjects[0]._type_),
       props: {
-        object: mainObject,
+        object: mainObjects[0],
         extraData: {
-          reference: mainObject.reference,
+          reference: mainObjects[0].reference,
           referFrom: parent,
         },
       },
@@ -117,7 +117,7 @@ function Modifier({
     text: 'referera till',
     component: AddReference,
     props: {
-      referFrom: [mainObject],
+      referFrom: mainObjects,
       currentUser,
     },
   });
@@ -128,7 +128,7 @@ function Modifier({
       text: 'slå ihop med',
       component: Merge,
       props: {
-        object: mainObject,
+        object: mainObjects[0],
       },
     });
   }
@@ -138,7 +138,7 @@ function Modifier({
       key: 'tagMedium',
       text: 'tagga',
       component: TagMedium,
-      props: { referFrom: mainObject },
+      props: { referFrom: mainObjects[0] },
     });
   }
 
@@ -147,16 +147,16 @@ function Modifier({
       key: 'importExif',
       text: 'importera EXIF',
       component: ImportExif,
-      props: { referFrom: mainObject },
+      props: { referFrom: mainObjects },
     });
   }
 
-  if (mainObject.reference != null) {
+  if (mainObjects[0].reference != null) {
     itemList.push({
       key: 'removeReference',
       text: 'ta bort referens',
       component: RemoveReference,
-      props: { reference: mainObject.reference },
+      props: { reference: mainObjects[0].reference },
     });
   }
 
@@ -164,7 +164,7 @@ function Modifier({
     key: 'remove',
     text: 'radera',
     component: RemoveObject,
-    props: { object: mainObject },
+    props: { object: mainObjects },
   });
 
   const [modalKey, setModalKey] = useState(null);
@@ -232,7 +232,7 @@ function Modifier({
   };
 
   return (
-    <td>
+    <>
       <Dropdown menu={menu} trigger="click">
         <PlusCircleOutlined />
       </Dropdown>
@@ -246,16 +246,16 @@ function Modifier({
           <TagOutlined onClick={tagMediumClicked} />
         ) }
       { showModal() }
-    </td>
+    </>
   );
 }
 Modifier.propTypes = {
-  mainObject: PropTypes.shape({
+  mainObjects: PropTypes.arrayOf(PropTypes.shape({
     _type_: PropTypes.string.isRequired,
     id: PropTypes.number.isRequired,
     reference: PropTypes.shape({}),
     parent: PropTypes.shape({}),
-  }).isRequired,
+  })).isRequired,
   parent: PropTypes.shape(),
   reload: PropTypes.func.isRequired,
   currentUser: PropTypes.shape({

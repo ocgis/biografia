@@ -15,14 +15,16 @@ function Base({
             <td>
               {children}
             </td>
-            <Modifier
-              currentUser={currentUser}
-              mainObject={object}
-              parent={parent}
-              editTitle={editTitle}
-              reload={reload}
-              {...modifierProps}
-            />
+            <td>
+              <Modifier
+                currentUser={currentUser}
+                mainObjects={[object]}
+                parent={parent}
+                editTitle={editTitle}
+                reload={reload}
+                {...modifierProps}
+              />
+            </td>
             <td aria-label="Version info">
               <VersionInfo object={object} />
             </td>
