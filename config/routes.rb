@@ -5,6 +5,8 @@ Biografia::Application.routes.draw do
 
   namespace :api do
     namespace :v1 do
+      post '/objects' => 'objects#get'
+
       resources :people, only: %i[index show create update destroy] do
         member do
           get :examine

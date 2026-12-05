@@ -31,5 +31,6 @@ class Ability
     can %i[index show image thumb raw], Medium
     can %i[connection_list list], Reference
     can %i[by_position by_text], [Address, Establishment]
+    can %i[get], [Object]
   end
 end
