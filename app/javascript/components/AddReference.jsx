@@ -9,10 +9,10 @@ import ReactCrop from 'react-image-crop';
 import { debounce } from 'throttle-debounce';
 import EmbeddedMap from './EmbeddedMap';
 import {
-  errorText, getRequest, loadData, saveData,
+  errorText, getRequest, postRequest, loadData, saveData,
 } from './Requests';
 import {
-  apiUrl, editObject, oneName, manyName, showObject,
+  apiUrl, apiRawUrl, editObject, oneName, manyName, showObject,
 } from './Mappings';
 import { getPrimaryPosition } from './Position';
 
@@ -513,22 +513,26 @@ class AddReference extends React.Component {
   }
 
   componentDidMount() {
-    const onLoaded = (data) => {
-      const { referFrom } = this.state;
-      this.setState({ referFrom: [data[oneName(referFrom[0]._type_)]] });
-    };
-
     const { referFrom, searchString } = this.state;
+    const handleResponse = (data) => {
+      this.setState({ referFrom: data.objects });
+      this.search(searchString, data.objects);
+    };
+    const handleError = (error) => this.setState({ error: errorText(error), referFrom: [] });
 
-    this.search(searchString);
-
-    if (referFrom[0].related == null) {
-      loadData(
-        apiUrl(referFrom[0]._type_, referFrom[0].id),
-        oneName(referFrom[0]._type_),
-        onLoaded,
-        false,
+    if (referFrom.some((e) => e.related == null)) {
+      const ids = referFrom.map((e) => ({
+        _type_: e._type_,
+        id: e.id,
+      }));
+      postRequest(
+        apiRawUrl('objects'),
+        { ids },
+        (r) => handleResponse(r.data),
+        (e) => handleError(e),
       );
+    } else {
+      this.search(searchString, referFrom);
     }
 
     window.addEventListener('resize', this.updateHeights);
@@ -560,8 +564,7 @@ class AddReference extends React.Component {
     }
   };
 
-  search = (searchString) => {
-    const { referFrom } = this.props;
+  search = (searchString, referFrom) => {
     const encodedSearch = encodeURIComponent(searchString);
     const onError = (error) => this.setState({ error: errorText(error) });
     const onResponse = (found, s) => this.setState({
@@ -699,12 +702,12 @@ class AddReference extends React.Component {
       });
     };
 
-    const onSearch = (value) => searchObject(value.target.value);
-
     const {
       crop, filtered, error, searchString, reference, referFrom,
       selectedItem, addType, mainRef, mainHeight, bottomRef,
     } = this.state;
+
+    const onSearch = (value) => searchObject(value.target.value, referFrom);
 
     if (selectedItem !== null) {
       if (selectedItem._type_ === 'EventDate') {

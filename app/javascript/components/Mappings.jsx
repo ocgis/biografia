@@ -50,6 +50,7 @@ const url = (baseUrl, _type_, id, action) => {
 };
 
 const apiUrl = (_type_, id, action) => url('/api/v1', _type_, id, action);
+const apiRawUrl = (localUrl) => `/api/v1/${localUrl}`;
 
 const webUrl = (_type_, id, action) => url('/r', _type_, id, action);
 
@@ -94,6 +95,6 @@ const filterObject = (object, filterValue) => {
 };
 
 export {
-  setMapping, getMapping, showObject, showObjects, editObject, oneName, manyName, apiUrl, webUrl,
-  filterFields, filterObject,
+  setMapping, getMapping, showObject, showObjects, editObject, oneName, manyName,
+  apiUrl, apiRawUrl, webUrl, filterFields, filterObject,
 };
