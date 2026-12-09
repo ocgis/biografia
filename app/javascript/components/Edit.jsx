@@ -3,6 +3,7 @@ import PropTypes from 'prop-types';
 import { Input } from 'antd';
 import { CheckOutlined, CloseOutlined } from '@ant-design/icons';
 import { saveData } from './Requests';
+import { addItemReference } from './AddReference';
 import { oneName, manyName, showObject } from './Mappings';
 
 class Edit extends React.Component {
@@ -21,8 +22,8 @@ class Edit extends React.Component {
     } else if (referFrom != null) {
       this.state.reference = {
         name: _type_,
-        id1: referFrom.id,
-        type1: referFrom._type_,
+        id1: referFrom[0].id,
+        type1: referFrom[0]._type_,
       };
     }
   }
@@ -38,10 +39,19 @@ class Edit extends React.Component {
     };
 
     const handleObjectSaveResult = (result) => {
+      const { referFrom } = this.state;
       if (result.error == null) {
         const { reference } = this.state;
         const { _type_ } = this.props;
-        if ((reference != null) && (_type_ !== 'Establishment')) {
+        if (reference == null) {
+          const { onOk } = this.props;
+          onOk(result);
+        } else if (referFrom.length > 1) {
+          const { onOk } = this.props;
+          const referTo = result[oneName(_type_)];
+          const referName = reference.name;
+          addItemReference(referTo, referName, null, referFrom, onOk);
+        } else if (_type_ !== 'Establishment') {
           if (oneName(_type_) in result) {
             reference.id2 = result[oneName(_type_)].id;
             reference.type2 = _type_;
@@ -83,7 +93,7 @@ class Edit extends React.Component {
 
     let referenceElement = null;
     if (referFrom != null) {
-      const ShowObject = showObject(referFrom._type_);
+      const ShowObject = showObject(referFrom[0]._type_);
       referenceElement = (
         <>
           <table>
@@ -91,7 +101,7 @@ class Edit extends React.Component {
               <tr>
                 <td>
                   { 'Refererar till ' }
-                  <ShowObject object={referFrom} mode="oneLine" />
+                  <ShowObject object={referFrom[0]} mode="oneLine" />
                 </td>
               </tr>
               <tr>
@@ -118,7 +128,7 @@ class Edit extends React.Component {
     return (
       <div>
         { referenceElement }
-        <FormObject object={object} onChange={onChange} referFrom={referFrom} />
+        <FormObject object={object} onChange={onChange} referFrom={referFrom[0]} />
         <CheckOutlined onClick={okButtonClicked} />
         <CloseOutlined onClick={closeButtonClicked} />
         { error }

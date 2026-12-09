@@ -9,10 +9,10 @@ import ReactCrop from 'react-image-crop';
 import { debounce } from 'throttle-debounce';
 import EmbeddedMap from './EmbeddedMap';
 import {
-  errorText, getRequest, postRequest, saveData,
+  errorText, getRequest, postRequest,
 } from './Requests';
 import {
-  apiUrl, apiRawUrl, editObject, oneName, manyName, showObject,
+  apiUrl, apiRawUrl, editObject, manyName, showObject,
 } from './Mappings';
 import { getPrimaryPosition } from './Position';
 
@@ -186,6 +186,31 @@ const filterObjects = (referFrom, found) => {
   return filtered;
 };
 
+const addItemReference = (item, referName, positionInPicture, referFrom, handleResult) => {
+  const referTo = item._type_ === 'EventDate' ? {
+    _type_: item._type_,
+    date: item.date,
+    mask: item.mask,
+  } : {
+    _type_: item._type_,
+    id: item.id,
+  };
+  const params = {
+    referName,
+    referFrom: referFrom.map((o) => ({ _type_: o._type_, id: o.id })),
+    referTo,
+  };
+  if (positionInPicture != null) {
+    params.positionInPicture = positionInPicture;
+  }
+  postRequest(
+    apiRawUrl('objects/addRelations'),
+    params,
+    (r) => handleResult(r.data),
+    (e) => handleResult({ error: e }),
+  );
+};
+
 function ReferToEventDate({
   selectedItem,
   referFrom,
@@ -290,10 +315,18 @@ ReferToOther.propTypes = {
 function ReferToNew({
   _type_,
   referFrom,
-  reference,
+  referName,
   onOk,
   onCancel,
 }) {
+  const reference = {
+    name: referName,
+    type1: referFrom[0]._type_,
+    id1: referFrom[0].id,
+    type2: null,
+    id2: null,
+  };
+
   const EditObject = editObject(_type_);
   return (
     <table>
@@ -301,7 +334,7 @@ function ReferToNew({
         <tr>
           <td aria-label="Edit object">
             <EditObject
-              extraData={{ reference, referFrom: referFrom[0] }}
+              extraData={{ reference, referFrom: referFrom }}
               onOk={onOk}
               onCancel={onCancel}
             />
@@ -313,8 +346,11 @@ function ReferToNew({
 }
 ReferToNew.propTypes = {
   _type_: PropTypes.string.isRequired,
-  referFrom: PropTypes.arrayOf(PropTypes.shape({})).isRequired,
-  reference: PropTypes.shape({}).isRequired,
+  referFrom: PropTypes.arrayOf(PropTypes.shape({
+    id: PropTypes.number,
+    _type_: PropTypes.string,
+  })).isRequired,
+  referName: PropTypes.string.isRequired,
   onOk: PropTypes.func.isRequired,
   onCancel: PropTypes.func.isRequired,
 };
@@ -509,14 +545,8 @@ class AddReference extends React.Component {
       filtered: [],
       selectedItem: null,
       referFrom,
-      reference: {
-        name: '',
-        type1: referFrom[0]._type_,
-        id1: referFrom[0].id,
-        type2: null,
-        id2: null,
-        position_in_pictures: [],
-      },
+      referName: '',
+      positionInPicture: null,
       addType: null,
       crop: {
         unit: '%',
@@ -606,84 +636,32 @@ class AddReference extends React.Component {
     const handleResult = (result) => {
       if (result.error == null) {
         this.load();
-        this.setState((prevState) => ({
+        this.setState({
           selectedItem: null,
           addType: null,
-          reference: {
-            ...prevState.reference,
-            name: '',
-            type2: null,
-            id2: null,
-            position_in_pictures: [],
-          },
+          referName: '',
+          positionInPicture: null,
           crop: {
             unit: '%',
           },
-        }));
+        });
       } else {
         this.setState({ error: result.error });
-      }
-    };
-
-    const addItemReference = (selectedItem) => {
-      const saveReference = (item) => {
-        const { reference } = this.state;
-
-        const saveValue = {
-          reference: {
-            ...reference,
-            type2: item._type_,
-            id2: item.id,
-          },
-        };
-        saveData('Reference', saveValue, handleResult);
-      };
-
-      const handleSaveNewItemResult = (attrName, result) => {
-        if (result.error == null) {
-          saveReference(result[attrName]);
-        } else {
-          this.setState({ error: result.error });
-        }
-      };
-
-      const saveNewItem = (item) => {
-        const {
-          id: _id, created_at: _created_at, updated_at: _updated_at, _type_, ...newItem
-        } = item;
-        const saveValue = {};
-        if (item._type_ === 'EventDate') {
-          newItem.date = moment(newItem.date).utc().format(newItem.mask);
-        }
-        saveValue[oneName(_type_)] = newItem;
-        saveData(
-          _type_,
-          saveValue,
-          (result) => handleSaveNewItemResult(oneName(item._type_), result),
-        );
-      };
-
-      if (selectedItem._type_ === 'EventDate') {
-        saveNewItem(selectedItem);
-      } else {
-        saveReference(selectedItem);
       }
     };
 
     const searchObject = debounce(500, this.search);
 
     const selectReferTo = (item) => {
-      this.setState((prevState) => ({
+      this.setState({
         selectedItem: item,
-        reference: {
-          ...prevState.reference,
-          name: item._type_,
-        },
-      }));
+        referName: item._type_,
+      });
     };
 
     const referToItem = (item) => {
-      addItemReference(item, item._type_);
+      const { positionInPicture, referFrom } = this.state;
+      addItemReference(item, item._type_, positionInPicture, referFrom, handleResult);
     };
 
     const referToClicked = (event, item) => {
@@ -696,27 +674,22 @@ class AddReference extends React.Component {
     };
 
     const onCropChange = (_, newCrop) => {
-      const { reference } = this.state;
-      if (newCrop.width > 0 && newCrop.height > 0) {
-        reference.position_in_pictures = [{
-          x: newCrop.x * 10.0,
-          y: newCrop.y * 10.0,
-          width: newCrop.width * 10.0,
-          height: newCrop.height * 10.0,
-        }];
-      } else {
-        reference.position_in_pictures = [];
-      }
+      const positionInPicture = (newCrop.width > 0 && newCrop.height > 0) ? {
+        x: newCrop.x * 10.0,
+        y: newCrop.y * 10.0,
+        width: newCrop.width * 10.0,
+        height: newCrop.height * 10.0,
+      } : null;
       this.setState({
-        reference,
+        positionInPicture,
         crop: newCrop,
         error: null,
       });
     };
 
     const {
-      crop, filtered, error, searchString, reference, referFrom,
-      selectedItem, addType, mainRef, mainHeight, bottomRef,
+      crop, filtered, error, searchString, referName, referFrom,
+      selectedItem, addType, mainRef, mainHeight, bottomRef, positionInPicture,
     } = this.state;
 
     const onSearch = (value) => searchObject(value.target.value, referFrom);
@@ -728,20 +701,15 @@ class AddReference extends React.Component {
             selectedItem={selectedItem}
             referFrom={referFrom}
             onOk={handleResult}
-            onCancel={() => this.setState((prevState) => ({
+            onCancel={() => this.setState({
               addType: null,
               selectedItem: null,
-              reference: {
-                ...prevState.reference,
-                name: '',
-                type2: null,
-                id2: null,
-                position_in_pictures: [],
-              },
+              referName: '',
+              positionInPicture: null,
               crop: {
                 unit: '%',
               },
-            }))}
+            })}
           />
         );
       }
@@ -752,15 +720,14 @@ class AddReference extends React.Component {
           selectedItem={selectedItem}
           referFrom={referFrom}
           currentUser={currentUser}
-          role={reference.name}
-          onRoleChange={(event) => this.setState((prevState) => ({
-            reference: {
-              ...prevState.reference,
-              name: event.target.value,
-            },
-          }))}
+          role={referName}
+          onRoleChange={(event) => this.setState({
+            referName: event.target.value,
+          })}
           error={error}
-          onOk={() => addItemReference(selectedItem)}
+          onOk={() => {
+            addItemReference(selectedItem, referName, positionInPicture, referFrom, handleResult);
+          }}
           onCancel={() => this.setState({ selectedItem: null })}
         />
       );
@@ -771,22 +738,17 @@ class AddReference extends React.Component {
         <ReferToNew
           _type_={addType}
           referFrom={referFrom}
-          reference={reference}
+          referName={referName}
           onOk={handleResult}
-          onCancel={() => this.setState((prevState) => ({
+          onCancel={() => this.setState({
             addType: null,
             selectedItem: null,
-            reference: {
-              ...prevState.reference,
-              name: '',
-              type2: null,
-              id2: null,
-              position_in_pictures: [],
-            },
+            referName: '',
+            positionInPicture: null,
             crop: {
               unit: '%',
             },
-          }))}
+          })}
         />
       );
     }
@@ -795,13 +757,10 @@ class AddReference extends React.Component {
 
     const setAddType = (_type_) => {
       const name = _type_ === 'EventDate' ? 'Date' : _type_;
-      this.setState((prevState) => ({
+      this.setState({
         addType: _type_,
-        reference: {
-          ...prevState.reference,
-          name,
-        },
-      }));
+        referName: name,
+      });
     };
 
     return (
@@ -837,4 +796,5 @@ AddReference.propTypes = {
 AddReference.defaultProps = {
 };
 
+export { addItemReference };
 export default AddReference;

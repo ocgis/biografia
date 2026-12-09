@@ -20,6 +20,7 @@ class Ability
           Medium
       can %i[create index new show status file], Export
       can %i[new show status], Import
+      can %i[add_relations], Object
     end
 
     return unless user.has_role? :watcher
@@ -31,6 +32,6 @@ class Ability
     can %i[index show image thumb raw], Medium
     can %i[connection_list list], Reference
     can %i[by_position by_text], [Address, Establishment]
-    can %i[get], [Object]
+    can %i[get], Object
   end
 end

@@ -108,7 +108,7 @@ function Modifier({
         object: mainObjects[0],
         extraData: {
           reference: mainObjects[0].reference,
-          referFrom: parent,
+          referFrom: [parent],
         },
       },
     });
