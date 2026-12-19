@@ -99,6 +99,7 @@ function Modifier({
   }
 
   if (singleMainObject && editTitle != null) {
+    const referFrom = parent == null ? null : [parent];
     itemList.push({
       key: 'update',
       text: 'ändra',
@@ -108,7 +109,7 @@ function Modifier({
         object: mainObjects[0],
         extraData: {
           reference: mainObjects[0].reference,
-          referFrom: [parent],
+          referFrom,
         },
       },
     });

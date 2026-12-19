@@ -125,10 +125,11 @@ class Edit extends React.Component {
       );
     }
 
+    const formReferFrom = referFrom == null ? null : referFrom[0];
     return (
       <div>
         { referenceElement }
-        <FormObject object={object} onChange={onChange} referFrom={referFrom[0]} />
+        <FormObject object={object} onChange={onChange} referFrom={formReferFrom} />
         <CheckOutlined onClick={okButtonClicked} />
         <CloseOutlined onClick={closeButtonClicked} />
         { error }
