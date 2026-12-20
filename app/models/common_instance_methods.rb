@@ -24,7 +24,7 @@ module CommonInstanceMethods
     destroy
   end
 
-  def related_objects
+  def related_objects(limit_attributes: false)
     retval = { object: self,
                people: [],
                events: [],
@@ -46,7 +46,11 @@ module CommonInstanceMethods
     referenced.each do |type, ids_refs|
       objects = type.find(ids_refs.keys)
       objects.each do |object|
-        object.set_extra(:parent, all_attributes)
+        if limited_attributes
+          object.set_extra(:parent, limited_attributes)
+        else
+          object.set_extra(:parent, all_attributes)
+        end
         object.set_extra(:reference, ids_refs[object.id])
         retval[object.controller.to_sym].append(object)
       end

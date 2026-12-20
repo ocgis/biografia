@@ -39,7 +39,7 @@ module Api
         end
 
         object_ids = objects.map { |o| { _type_: o[:_type_], id: o['id'] } }
-        result = related(object_ids)
+        result = related(object_ids, limit_attributes: true)
 
         render json: { result:, filter: }
       end

@@ -264,7 +264,7 @@ class Medium < ActiveRecord::Base
         if EXIF_TAGS[:included].include? key
           info[:exif][key] = value unless value.blank?
         elsif !EXIF_TAGS[:excluded].include? key
-          puts "Unknown attribute: #{key} = #{value}"
+          Rails.logger.debug("Unknown attribute: #{key} = #{value}")
         end
       end
     end
@@ -302,7 +302,7 @@ class Medium < ActiveRecord::Base
 
   def hint
     objects = []
-    related_objects[:addresses].each do |address|
+    related_objects(limit_attributes: true)[:addresses].each do |address|
       objects.concat(address.hint_by_position)
     end
     objects += hint_by_pathname_components

@@ -108,7 +108,7 @@ class Address < ActiveRecord::Base
       )
 
       address_ids = addresses.map { |a| { _type_: 'Address', id: a.id } }
-      objects.concat(related(address_ids))
+      objects.concat(related(address_ids, limit_attributes: true))
     end
 
     objects

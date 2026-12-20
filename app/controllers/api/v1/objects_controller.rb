@@ -28,7 +28,7 @@ module Api
 
       def get
         ids = params.require(:ids).map { |id| id.permit(:_type_, :id).to_hash.transform_keys(&:to_sym) }
-        objects = related(ids)
+        objects = related(ids, limit_attributes: ids.length > 1)
         render json: { objects: }
       end
 

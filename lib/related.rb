@@ -3,7 +3,7 @@
 # Fetch objects with related objects from the database
 # Parameter main_ids is a list of hashes: { _type_: <type>, id: <id> }
 module Related
-  def related(main_ids)
+  def related(main_ids, limit_attributes: false)
     references_level1 = matching(main_ids)
     ids_level1 = others(main_ids[0], references_level1)
 
@@ -12,19 +12,19 @@ module Related
 
     all_ids = (main_ids + Reference.ids_in_references(references_level1 + references_level2)).uniq
 
-    grouped_ids = all_ids.group_by { |local_id| local_id[:_type_] }
+    ids_grouped_by_type = all_ids.group_by { |local_id| local_id[:_type_] }
 
     objects = {}
-    grouped_ids.each_key do |local_type|
-      local_type_objects = local_type.constantize.with_associations.find(ids(grouped_ids[local_type]))
-      local_type_object_attributes = local_type_objects.map do |object|
-        if main_ids.include?({ _type_: local_type, id: object.id })
+    ids_grouped_by_type.each_key do |type|
+      objects_for_type = type.constantize.with_associations.find(ids(ids_grouped_by_type[type]))
+      objects_for_type_with_attributes = objects_for_type.map do |object|
+        if (limit_attributes == false) && main_ids.include?({ _type_: type, id: object.id })
           object.all_attributes
         else
           object.limited_attributes
         end
       end
-      local_type_object_attributes.each do |object|
+      objects_for_type_with_attributes.each do |object|
         objects[{ _type_: object[:_type_], id: object['id'] }] = object
       end
     end
