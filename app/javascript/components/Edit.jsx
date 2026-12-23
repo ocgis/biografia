@@ -6,6 +6,29 @@ import { saveData } from './Requests';
 import { addItemReference } from './AddReference';
 import { oneName, manyName, showObject } from './Mappings';
 
+const mapObjectToReference = (_type_, id, reference) => {
+  if (reference.id1 == null) {
+    return {
+      ...reference,
+      type1: _type_,
+      id1: id,
+    };
+  }
+  if (reference.id2 == null) {
+    return {
+      ...reference,
+      type2: _type_,
+      id2: id,
+    };
+  }
+  if (((reference.id1 === id) && (reference.type1 === _type_))
+      || ((reference.id2 === id) && (reference.type2 === _type_))) {
+    return { ...reference };
+  }
+  console.log('ERROR: Edit: mapObjectToReference: Unexpected reference values', _type_, id, reference); // eslint-disable-line no-console
+  return null;
+};
+
 class Edit extends React.Component {
   constructor(props) {
     super(props);
@@ -53,17 +76,24 @@ class Edit extends React.Component {
           addItemReference(referTo, referName, null, referFrom, onOk);
         } else if (_type_ !== 'Establishment') {
           if (oneName(_type_) in result) {
-            reference.id2 = result[oneName(_type_)].id;
-            reference.type2 = _type_;
-            saveData('Reference', this.state, handleReferenceSaveResult);
+            const newReference = mapObjectToReference(
+              _type_,
+              result[oneName(_type_)].id,
+              reference,
+            );
+            if (newReference != null) {
+              saveData('Reference', { reference: newReference }, handleReferenceSaveResult);
+            }
           } else {
             const objects = result[manyName(_type_)];
-            const references = objects.map((object) => ({
+            const references = objects.map((object) => mapObjectToReference(
+              _type_,
+              object.id,
               ...reference,
-              id2: object.id,
-              type2: _type_,
-            }));
-            saveData('Reference', { references }, handleReferenceSaveResult);
+            )).filter((o) => o);
+            if (references.length > 0) {
+              saveData('Reference', { references }, handleReferenceSaveResult);
+            }
           }
         } else {
           const { onOk } = this.props;
