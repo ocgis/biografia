@@ -318,13 +318,16 @@ function ReferToNew({
   referName,
   onOk,
   onCancel,
+  positionInPicture,
 }) {
+  const positionInPictures = positionInPicture == null ? [] : [positionInPicture];
   const reference = {
     name: referName,
     type1: referFrom[0]._type_,
     id1: referFrom[0].id,
     type2: null,
     id2: null,
+    position_in_pictures: positionInPictures,
   };
 
   const EditObject = editObject(_type_);
@@ -351,6 +354,7 @@ ReferToNew.propTypes = {
     _type_: PropTypes.string,
   })).isRequired,
   referName: PropTypes.string.isRequired,
+  positionInPicture: PropTypes.shape().isRequired,
   onOk: PropTypes.func.isRequired,
   onCancel: PropTypes.func.isRequired,
 };
@@ -739,6 +743,7 @@ class AddReference extends React.Component {
           _type_={addType}
           referFrom={referFrom}
           referName={referName}
+          positionInPicture={positionInPicture}
           onOk={handleResult}
           onCancel={() => this.setState({
             addType: null,
