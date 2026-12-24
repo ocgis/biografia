@@ -318,7 +318,7 @@ function ReferToNew({
   referName,
   onOk,
   onCancel,
-  positionInPicture,
+  positionInPicture = null,
 }) {
   const positionInPictures = positionInPicture == null ? [] : [positionInPicture];
   const reference = {
@@ -354,7 +354,7 @@ ReferToNew.propTypes = {
     _type_: PropTypes.string,
   })).isRequired,
   referName: PropTypes.string.isRequired,
-  positionInPicture: PropTypes.shape().isRequired,
+  positionInPicture: PropTypes.shape(),
   onOk: PropTypes.func.isRequired,
   onCancel: PropTypes.func.isRequired,
 };

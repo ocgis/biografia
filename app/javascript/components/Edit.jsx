@@ -89,7 +89,7 @@ class Edit extends React.Component {
             const references = objects.map((object) => mapObjectToReference(
               _type_,
               object.id,
-              ...reference,
+              reference,
             )).filter((o) => o);
             if (references.length > 0) {
               saveData('Reference', { references }, handleReferenceSaveResult);
