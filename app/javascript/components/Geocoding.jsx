@@ -51,7 +51,7 @@ const addressesFromText = (query, callback) => {
 const addressResultName = (address) => address.formatted_address;
 const addressResultKey = (address) => address.place_id;
 
-const addressResultToAddressObject = (result) => {
+const addressDataToObject = (addressData) => {
   const address = {
     street: null,
     town: null,
@@ -62,36 +62,49 @@ const addressResultToAddressObject = (result) => {
     latitude: null,
     longitude: null,
   };
-
-  address.latitude = result.geometry.location.lat;
-  address.longitude = result.geometry.location.lng;
-  result.address_components.forEach((c) => {
-    if (c.types.includes('country')) {
-      address.country = c.long_name;
+  address.latitude = addressData.latitude;
+  address.longitude = addressData.longitude;
+  if (addressData.country) {
+    address.country = addressData.country;
+  }
+  if (addressData.route) {
+    if (addressData.street_number) {
+      address.street = `${addressData.route} ${addressData.street_number}`;
+    } else {
+      address.street = addressData.route;
     }
-    if (c.types.includes('route')) {
-      if (address.street) {
-        address.street = `${c.long_name} ${address.street}`;
-      } else {
-        address.street = c.long_name;
-      }
-    }
-    if (c.types.includes('street_number')) {
-      if (address.street) {
-        address.street = `${address.street} ${c.long_name}`;
-      } else {
-        address.street = c.long_name;
-      }
-    }
-    if (c.types.includes('postal_town')) {
-      address.town = c.long_name;
-    }
-    if (c.types.includes('postal_code')) {
-      address.zipcode = c.long_name;
-    }
-  });
+  }
+  if (addressData.postal_town) {
+    address.town = addressData.postal_town;
+  }
+  if (addressData.postal_code) {
+    address.zipcode = addressData.postal_code;
+  }
 
   return address;
+};
+
+const addressTypesLong = [
+  'country',
+  'route',
+  'street_number',
+  'postal_town',
+  'postal_code',
+];
+
+const addressResultToAddressObject = (result) => {
+  const addressData = {};
+  addressData.latitude = result.geometry.location.lat;
+  addressData.longitude = result.geometry.location.lng;
+  result.address_components.forEach((c) => {
+    c.types.forEach((t) => {
+      if (addressTypesLong.includes(t)) {
+        addressData[t] = c.long_name;
+      }
+    });
+  });
+
+  return addressDataToObject(addressData);
 };
 
 const placesFromPosition = (latitude, longitude, includedTypes, callback) => {
@@ -149,50 +162,19 @@ const placeResultPosition = (place) => ({
 });
 
 const placeResultToAddressObject = (place) => {
-  const address = {
-    street: null,
-    town: null,
-    zipcode: null,
-    parish: null,
-    country: null,
-    source: null,
-    latitude: null,
-    longitude: null,
-  };
+  const addressData = {};
+  addressData.latitude = place.location.latitude;
+  addressData.longitude = place.location.longitude;
 
-  address.latitude = place.location.latitude;
-  address.longitude = place.location.longitude;
   place.addressComponents.forEach((c) => {
-    if ('types' in c) {
-      if (c.types.includes('country')) {
-        address.country = c.longText;
+    c.types.forEach((t) => {
+      if (addressTypesLong.includes(t)) {
+        addressData[t] = c.longText;
       }
-      if (c.types.includes('route')) {
-        if (address.street) {
-          address.street = `${c.longText} ${address.street}`;
-        } else {
-          address.street = c.longText;
-        }
-      }
-      if (c.types.includes('street_number')) {
-        if (address.street) {
-          address.street = `${address.street} ${c.longText}`;
-        } else {
-          address.street = c.longText;
-        }
-      }
-      if (c.types.includes('postal_town')) {
-        address.town = c.longText;
-      }
-      if (c.types.includes('postal_code')) {
-        address.zipcode = c.longText;
-      }
-    } else {
-      console.log('Geocoding: placeResultToAddressObject: could not parse address component', c);
-    }
+    });
   });
 
-  return address;
+  return addressDataToObject(addressData);
 };
 
 export {
