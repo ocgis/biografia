@@ -273,13 +273,11 @@ class FormAddress extends React.Component {
                   <AddressHints
                     referFrom={referFrom}
                     onSelect={(object) => {
+                      const { address: prevAddress } = this.state;
                       const addressObject = addressResultToAddressObject(object);
-                      onChange({
-                        address: addressObject,
-                      });
-                      this.setState({
-                        address: addressObject,
-                      });
+                      const newAddress = { ...prevAddress, ...addressObject };
+                      onChange({ address: newAddress });
+                      this.setState({ address: newAddress });
                     }}
                   />
                 </td>

@@ -52,7 +52,16 @@ const addressResultName = (address) => address.formatted_address;
 const addressResultKey = (address) => address.place_id;
 
 const addressResultToAddressObject = (result) => {
-  const address = {};
+  const address = {
+    street: null,
+    town: null,
+    zipcode: null,
+    parish: null,
+    country: null,
+    source: null,
+    latitude: null,
+    longitude: null,
+  };
 
   address.latitude = result.geometry.location.lat;
   address.longitude = result.geometry.location.lng;
@@ -140,7 +149,16 @@ const placeResultPosition = (place) => ({
 });
 
 const placeResultToAddressObject = (place) => {
-  const address = {};
+  const address = {
+    street: null,
+    town: null,
+    zipcode: null,
+    parish: null,
+    country: null,
+    source: null,
+    latitude: null,
+    longitude: null,
+  };
 
   address.latitude = place.location.latitude;
   address.longitude = place.location.longitude;
