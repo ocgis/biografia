@@ -51,6 +51,11 @@ const addressesFromText = (query, callback) => {
 const addressResultName = (address) => address.formatted_address;
 const addressResultKey = (address) => address.place_id;
 
+const countriesWithStreetNumbereFirst = [
+  'Storbritannien',
+  'USA',
+];
+
 const addressDataToObject = (addressData) => {
   const address = {
     street: null,
@@ -64,21 +69,33 @@ const addressDataToObject = (addressData) => {
   };
   address.latitude = addressData.latitude;
   address.longitude = addressData.longitude;
+  let streetNumberFirst = false;
   if (addressData.country) {
     address.country = addressData.country;
+    streetNumberFirst = countriesWithStreetNumbereFirst.includes(address.country);
   }
   if (addressData.route) {
     if (addressData.street_number) {
-      address.street = `${addressData.route} ${addressData.street_number}`;
+      if (streetNumberFirst) {
+        address.street = `${addressData.street_number} ${addressData.route}`;
+      } else {
+        address.street = `${addressData.route} ${addressData.street_number}`;
+      }
     } else {
       address.street = addressData.route;
     }
   }
   if (addressData.postal_town) {
     address.town = addressData.postal_town;
+  } else if (addressData.locality) {
+    address.town = addressData.locality;
   }
   if (addressData.postal_code) {
-    address.zipcode = addressData.postal_code;
+    if ((addressData.country === 'USA') && addressData.administrative_area_level_1_short) {
+      address.zipcode = `${addressData.administrative_area_level_1_short} ${addressData.postal_code}`;
+    } else {
+      address.zipcode = addressData.postal_code;
+    }
   }
 
   return address;
@@ -88,8 +105,13 @@ const addressTypesLong = [
   'country',
   'route',
   'street_number',
+  'locality',
   'postal_town',
   'postal_code',
+];
+
+const addressTypesShort = [
+  'administrative_area_level_1',
 ];
 
 const addressResultToAddressObject = (result) => {
@@ -100,6 +122,9 @@ const addressResultToAddressObject = (result) => {
     c.types.forEach((t) => {
       if (addressTypesLong.includes(t)) {
         addressData[t] = c.long_name;
+      }
+      if (addressTypesShort.includes(t)) {
+        addressData[`${t}_short`] = c.short_name;
       }
     });
   });
@@ -170,6 +195,9 @@ const placeResultToAddressObject = (place) => {
     c.types.forEach((t) => {
       if (addressTypesLong.includes(t)) {
         addressData[t] = c.longText;
+      }
+      if (addressTypesShort.includes(t)) {
+        addressData[`${t}_short`] = c.shortText;
       }
     });
   });
